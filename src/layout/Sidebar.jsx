@@ -14,6 +14,7 @@ import {
   ChartColumn,
   Lock,
   ReceiptText,
+  Tags,
   HelpCircle,
   MessagesSquare,
   NotebookPen,
@@ -58,6 +59,7 @@ const navGroups = [
       { path: '/sales', label: 'Sales', icon: ChartColumn },
       { path: '/wallets', label: 'Vault', icon: Lock },
       { path: '/transactions', label: 'Transaction History', icon: ReceiptText },
+      { path: '/marketplace-categories', label: 'Marketplace Categories', icon: Tags },
     ],
   },
   {

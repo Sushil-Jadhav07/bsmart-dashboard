@@ -37,6 +37,7 @@ import CustomerQueries from '../pages/CustomerQueries.jsx';
 import CustomerQueriesDetails from '../pages/CustomerQueriesDetails.jsx';
 import FAQ from '../pages/FAQ.jsx';
 import Policies from '../pages/Policies.jsx';
+import MarketplaceCategories from '../pages/MarketplaceCategories.jsx';
 import PolicyEditor from '../pages/PolicyEditor.jsx';
 import GiftCards from '../pages/GiftCards.jsx'
 import GiftCardCreate from '../pages/GiftCardCreate.jsx'
@@ -207,6 +208,10 @@ export const router = createBrowserRouter([
       {
         path: '/policies',
         element: <Policies />
+      },
+      {
+        path: '/marketplace-categories',
+        element: <MarketplaceCategories />
       },
       {
         path: '/policies/:type',
