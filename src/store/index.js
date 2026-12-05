@@ -20,9 +20,11 @@ import giftCardOrders from './giftCardOrdersSlice.js'
 import bugReports from './bugReportsSlice.js'
 import contentReports from './contentReportsSlice.js'
 import marketplace from './marketplaceSlice.js'
+import marketplaceCategories from './marketplaceCategoriesSlice.js'
+import marketplaceTags from './marketplaceTagsSlice.js'
 
 const store = configureStore({
-  reducer: { auth, posts, users, vendors, ads, products, analytics, notifications, wallet, sales, vendorPackages, tweets, inquiries, customerQueries, faq, policies, giftCards, giftCardOrders, bugReports, contentReports, marketplace },
+  reducer: { auth, posts, users, vendors, ads, products, analytics, notifications, wallet, sales, vendorPackages, tweets, inquiries, customerQueries, faq, policies, giftCards, giftCardOrders, bugReports, contentReports, marketplace, marketplaceCategories, marketplaceTags },
 })
 
 export default store

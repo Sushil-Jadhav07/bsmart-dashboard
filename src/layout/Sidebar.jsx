@@ -17,6 +17,8 @@ import {
   SquareUser,
   ShoppingBag,
   ReceiptText,
+  Tags,
+  Tag,
   HelpCircle,
   MessagesSquare,
   NotebookPen,
@@ -78,6 +80,8 @@ const navGroups = [
       { path: '/marketplace/products', label: 'Products', icon: ShoppingBag },
       { path: '/marketplace/services', label: 'Services', icon: ToolsCrossed },
       { path: '/marketplace/orders', label: 'Orders', icon: ReceiptText },
+      { path: '/marketplace/categories', label: 'Categories', icon: Tags },
+      { path: '/marketplace/tags', label: 'Tags', icon: Tag },
     ],
   },
   {

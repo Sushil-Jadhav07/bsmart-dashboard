@@ -57,6 +57,8 @@ import MarketplaceServices from '../pages/MarketplaceServices.jsx';
 import MarketplaceServiceDetail from '../pages/MarketplaceServiceDetail.jsx';
 import MarketplaceOrders from '../pages/MarketplaceOrders.jsx';
 import MarketplaceOrderDetail from '../pages/MarketplaceOrderDetail.jsx';
+import MarketplaceCategories from '../pages/MarketplaceCategories.jsx';
+import MarketplaceTags from '../pages/MarketplaceTags.jsx';
 
 // Backend notifications link admins to /admin/orders/...; the pages live under /marketplace.
 const AdminOrdersRedirect = () => {
@@ -301,6 +303,14 @@ export const router = createBrowserRouter([
       {
         path: '/marketplace/orders/:id',
         element: <MarketplaceOrderDetail />
+      },
+      {
+        path: '/marketplace/categories',
+        element: <MarketplaceCategories />
+      },
+      {
+        path: '/marketplace/tags',
+        element: <MarketplaceTags />
       },
       {
         path: '/admin/orders',

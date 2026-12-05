@@ -1,0 +1,270 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { clsx } from 'clsx';
+import {
+  Briefcase, Layers, PenLine, Plus, ShoppingBag, Tag, Trash2, X,
+} from 'lucide-react';
+import { Chip, GradientButton, RefreshButton, SearchInput, StatCard } from '../components/MarketplaceKit.jsx';
+import { ConfirmModal } from '../components/Modal.jsx';
+import {
+  createMarketplaceTag, deleteMarketplaceTag, fetchMarketplaceTags, updateMarketplaceTag,
+} from '../store/marketplaceTagsSlice.js';
+import { formatDate } from '../utils/helpers.jsx';
+
+const EMPTY_FORM = { name: '', type: 'product', color: '', isActive: true };
+
+const TagFormModal = ({ open, tag, onClose, onSaved }) => {
+  const dispatch = useDispatch();
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const isEdit = !!tag?._id;
+
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    setForm(tag
+      ? { name: tag.name || '', type: tag.type || 'product', color: tag.color || '', isActive: tag.isActive !== false }
+      : EMPTY_FORM);
+  }, [open, tag]);
+
+  if (!open) return null;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const body = { name: form.name.trim(), color: form.color.trim(), isActive: form.isActive };
+      if (isEdit) {
+        await dispatch(updateMarketplaceTag({ id: tag._id, ...body })).unwrap();
+      } else {
+        await dispatch(createMarketplaceTag({ ...body, type: form.type })).unwrap();
+      }
+      onSaved(isEdit ? 'Tag updated' : 'Tag created');
+      onClose();
+    } catch (msg) {
+      setError(typeof msg === 'string' ? msg : 'Failed to save');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = 'mb-1.5 block text-[10.5px] font-bold uppercase tracking-wide text-neutral-700';
+  const field = 'h-10 w-full rounded-lg border border-transparent bg-[#F1F3FC] px-3 text-[13px] text-neutral-900 outline-none transition focus:border-[#E8194E]/40 focus:bg-white focus:ring-2 focus:ring-[#E8194E]/10';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-[#1B1530]/45 backdrop-blur-sm" />
+      <form onSubmit={submit} className="relative flex max-h-[92vh] w-full max-w-[520px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="h-1.5 bg-gradient-to-r from-[#E8194E] to-[#8E35B5]" />
+        <div className="flex items-start justify-between gap-3 px-6 pb-3 pt-5">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-[19px] font-bold text-neutral-900">
+              <PenLine className="h-5 w-5 text-[#C81345]" />{isEdit ? `Edit "${tag.name}"` : 'New Tag'}
+            </h2>
+            <p className="text-[12.5px] text-neutral-500">Shown as an optional badge on a product/service — sellers can attach several at once.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="flex-1 space-y-4 overflow-y-auto px-6 pb-5">
+          {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">{error}</div>}
+
+          <div>
+            <label className={label}>Tag Name <span className="text-rose-500">*</span></label>
+            <input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} maxLength={40} placeholder="e.g. 25% off, New, Bestseller" className={clsx(field, 'font-semibold')} />
+          </div>
+
+          <div>
+            <label className={label}>Type {isEdit && <span className="font-normal normal-case text-neutral-400">(can't be changed after creation)</span>}</label>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#F1F3FC] p-1">
+              {['product', 'service'].map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  disabled={isEdit}
+                  onClick={() => setForm((f) => ({ ...f, type: t }))}
+                  className={clsx('h-9 rounded-md text-[12.5px] font-bold capitalize transition disabled:cursor-not-allowed disabled:opacity-60',
+                    form.type === t ? 'bg-white text-[#C81345] shadow-sm' : 'text-neutral-500 hover:text-neutral-800')}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className={label}>Color <span className="font-normal normal-case text-neutral-400">(optional)</span></label>
+            <input value={form.color} onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))} placeholder="e.g. bg-violet-500" className={field} />
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-[#F6F7FD] px-3.5 py-3">
+            <span>
+              <span className="block text-[13px] font-bold text-neutral-900">{form.isActive ? 'Active' : 'Inactive'}</span>
+              <span className="block text-[11.5px] text-neutral-500">{form.isActive ? 'Visible to sellers and selectable on listings.' : 'Hidden from new listings, but not deleted.'}</span>
+            </span>
+            <button type="button" role="switch" aria-checked={form.isActive} onClick={() => setForm((f) => ({ ...f, isActive: !f.isActive }))} className={clsx('relative h-6 w-11 flex-shrink-0 rounded-full transition', form.isActive ? 'bg-[#E8194E]' : 'bg-neutral-300')}>
+              <span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', form.isActive ? 'left-[22px]' : 'left-0.5')} />
+            </button>
+          </label>
+        </div>
+        <div className="flex items-center justify-end gap-2.5 border-t border-neutral-100 px-6 py-4">
+          <button type="button" onClick={onClose} className="h-10 rounded-xl border border-neutral-200 px-4 text-[13px] font-semibold text-neutral-800 hover:bg-neutral-50">Cancel</button>
+          <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-[#E8194E] to-[#8E35B5] px-4 text-[13px] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Create tag'}</button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+const MarketplaceTags = () => {
+  const dispatch = useDispatch();
+  const { items, status, error } = useSelector((s) => s.marketplaceTags);
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState({ open: false, tag: null });
+  const [confirm, setConfirm] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const load = () => dispatch(fetchMarketplaceTags());
+  useEffect(() => { load(); }, [dispatch]);
+  const showToast = (message, tone = 'success') => { setToast({ message, tone }); setTimeout(() => setToast(null), 3200); };
+
+  const stats = useMemo(() => ({
+    total: items.length,
+    products: items.filter((t) => t.type === 'product').length,
+    services: items.filter((t) => t.type === 'service').length,
+    inactive: items.filter((t) => !t.isActive).length,
+  }), [items]);
+
+  const typeTabs = [
+    { key: 'all', label: 'All Tags', count: items.length },
+    { key: 'product', label: 'Product', count: stats.products },
+    { key: 'service', label: 'Service', count: stats.services },
+  ];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items
+      .filter((t) => (typeFilter === 'all' || t.type === typeFilter) && (!q || t.name.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [items, typeFilter, search]);
+
+  const toggleActive = async (tag) => {
+    try {
+      await dispatch(updateMarketplaceTag({ id: tag._id, isActive: !tag.isActive })).unwrap();
+      showToast(tag.isActive ? 'Tag deactivated' : 'Tag activated');
+    } catch (msg) { showToast(msg || 'Update failed', 'error'); }
+  };
+
+  const runDelete = async () => {
+    const tag = confirm;
+    setConfirm(null);
+    try {
+      const { affected } = await dispatch(deleteMarketplaceTag(tag._id)).unwrap();
+      showToast(affected > 0
+        ? `Tag deleted — removed from ${affected} listing${affected === 1 ? '' : 's'}, owner${affected === 1 ? '' : 's'} notified`
+        : 'Tag deleted');
+    } catch (msg) { showToast(msg || 'Delete failed', 'error'); }
+  };
+
+  return (
+    <>
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest"><span className="text-[#E8194E]">Business</span><span className="text-neutral-300">·</span><span className="text-neutral-500">Marketplace Setup</span></p>
+            <h1 className="mt-1 font-display text-[24px] font-bold tracking-tight text-neutral-900">Marketplace Tags</h1>
+            <p className="mt-0.5 max-w-2xl text-[13px] text-neutral-500">Optional badges (e.g. "25% off", "New") sellers can attach — multiple at once — to a product or service.</p>
+          </div>
+          <div className="flex flex-shrink-0 flex-wrap items-center gap-2.5">
+            <GradientButton icon={Plus} onClick={() => setForm({ open: true, tag: null })}>Create Tag</GradientButton>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Total Tags" value={stats.total} icon={Tag} tone="pink" foot="product + service" />
+          <StatCard label="Product Tags" value={stats.products} icon={ShoppingBag} tone="purple" foot="shown on Add Product" />
+          <StatCard label="Service Tags" value={stats.services} icon={Briefcase} tone="violet" foot="shown on Add Service" />
+          <StatCard label="Inactive" value={stats.inactive} icon={Layers} tone="rose" foot={stats.inactive ? 'hidden from sellers' : <Chip tone="emerald">All active</Chip>} />
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {typeTabs.map((t) => (
+              <button key={t.key} type="button" onClick={() => setTypeFilter(t.key)} className={clsx('rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition', typeFilter === t.key ? 'bg-gradient-to-r from-[#E8194E] to-[#8E35B5] text-white shadow-[0_6px_14px_-8px_rgba(232,25,78,0.7)]' : 'bg-white text-neutral-700 ring-1 ring-neutral-200 hover:bg-neutral-50')}>
+                {t.label} ({t.count})
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-neutral-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search tag name…" />
+          <RefreshButton onClick={load} spinning={status === 'loading'} />
+        </div>
+
+        {status === 'loading' && !items.length ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-neutral-200/70 bg-white py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" /><p className="mt-3 text-sm text-neutral-400">Loading tags…</p></div>
+        ) : !filtered.length ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-neutral-200/70 bg-white py-16">
+            <Tag className="h-8 w-8 text-neutral-200" />
+            <p className="text-sm font-medium text-neutral-500">{error ? `Error: ${error}` : 'No tags match these filters'}</p>
+            <button type="button" onClick={() => setForm({ open: true, tag: null })} className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#C81345] hover:underline"><Plus className="h-3.5 w-3.5" /> Create a tag</button>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-neutral-100 bg-neutral-50/60">
+                <tr>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Name</th>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Type</th>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Status</th>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Updated</th>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {filtered.map((t) => (
+                  <tr key={t._id} className="transition hover:bg-neutral-50/60">
+                    <td className="px-4 py-3 font-semibold text-neutral-900">{t.name}</td>
+                    <td className="px-4 py-3">
+                      <span className={clsx('rounded-md px-1.5 py-0.5 text-[10.5px] font-bold capitalize', t.type === 'product' ? 'bg-purple-100 text-[#8E35B5]' : 'bg-indigo-50 text-indigo-700')}>{t.type}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button type="button" onClick={() => toggleActive(t)} className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition', t.isActive ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-neutral-200/70 text-neutral-600 hover:bg-neutral-300/70')}>
+                        <span className={clsx('h-1.5 w-1.5 rounded-full', t.isActive ? 'bg-emerald-500' : 'bg-neutral-400')} />{t.isActive ? 'Active' : 'Inactive'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-500">{t.updatedAt ? formatDate(t.updatedAt) : '—'}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" onClick={() => setForm({ open: true, tag: t })} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E5F4] bg-[#F1F3FC] px-2.5 text-[12px] font-semibold text-neutral-800 hover:border-pink-200 hover:bg-white"><PenLine className="h-3.5 w-3.5" /> Edit</button>
+                        <button type="button" onClick={() => setConfirm(t)} title="Delete" aria-label="Delete" className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <TagFormModal open={form.open} tag={form.tag} onClose={() => setForm({ open: false, tag: null })} onSaved={showToast} />
+      <ConfirmModal
+        isOpen={!!confirm}
+        onClose={() => setConfirm(null)}
+        onConfirm={runDelete}
+        title="Delete tag"
+        description={confirm ? `"${confirm.name}" will be removed. Any product/service currently using it stays fully listed — this tag is just pulled from it (any other tags it has stay), and the owner gets notified.` : ''}
+        confirmText="Delete"
+        confirmVariant="danger"
+      />
+      {toast && <div className={clsx('fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-semibold shadow-soft', toast.tone === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700')}>{toast.message}</div>}
+    </>
+  );
+};
+
+export default MarketplaceTags;
