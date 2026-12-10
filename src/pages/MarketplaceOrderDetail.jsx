@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { variantLabel } from '../utils/variantLabel';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { clsx } from 'clsx';
@@ -212,7 +213,7 @@ const AdminControls = ({ order, onCancel }) => {
 const printInvoice = (order, buyer, storeNames) => {
   const address = order.shipping_address || {};
   const rows = (order.items || []).map((item) => `
-    <tr><td>${escapeHtml(item.name)}${item.variant?.size || item.variant?.color ? `<br><small>${escapeHtml([item.variant.color, item.variant.size].filter(Boolean).join(' / '))}</small>` : ''}</td>
+    <tr><td>${escapeHtml(item.name)}${variantLabel(item.variant) ? `<br><small>${escapeHtml(variantLabel(item.variant))}</small>` : ''}</td>
     <td>${escapeHtml(storeNames.get(idOf(item.seller_id)) || '')}</td><td class="r">${item.quantity}</td><td class="r">${escapeHtml(inr(item.unit_price))}</td><td class="r">${escapeHtml(inr(item.subtotal))}</td></tr>`).join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${escapeHtml(order.order_number)}</title>
   <style>body{font-family:Arial,sans-serif;color:#111;margin:32px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}
@@ -324,7 +325,7 @@ const MarketplaceOrderDetail = () => {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {items.map((item, index) => {
-                    const variant = [item.variant?.color, item.variant?.size].filter(Boolean).join(' / ');
+                    const variant = variantLabel(item.variant);
                     const sid = idOf(item.seller_id);
                     return (
                       <tr key={`${idOf(item.product_id)}-${index}`} className="group transition-colors hover:bg-[#FDF2F6]">

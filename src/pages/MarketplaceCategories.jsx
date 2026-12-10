@@ -1,34 +1,91 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { clsx } from 'clsx';
 import {
-  Briefcase, Layers, PenLine, Plus, ShoppingBag, Tags, Trash2, X,
+  Briefcase, ImagePlus, Layers, Loader2, PenLine, Plus, ShoppingBag, Tags, Trash2, X,
 } from 'lucide-react';
 import { Chip, GradientButton, RefreshButton, SearchInput, StatCard } from '../components/MarketplaceKit.jsx';
 import { ConfirmModal } from '../components/Modal.jsx';
 import {
   createMarketplaceCategory, deleteMarketplaceCategory, fetchMarketplaceCategories, updateMarketplaceCategory,
+  uploadMarketplaceCategoryImage,
 } from '../store/marketplaceCategoriesSlice.js';
 import { formatDate } from '../utils/helpers.jsx';
 
-const EMPTY_FORM = { name: '', type: 'product', icon: '', color: '', isActive: true };
+// The "Explore By Category" tile on the marketplace home used to just grab
+// the first photo off a random listing in that category — inconsistent and
+// arbitrary. This is a deliberate per-category tile image instead, so it's
+// kept to one fixed size that always looks right in that tile's frame.
+const REQUIRED_IMAGE_SIZE = 400;
+
+const EMPTY_FORM = { name: '', type: 'product', icon: '', color: '', isActive: true, image: { fileName: '', fileUrl: '' } };
+
+// Reads a File's actual pixel dimensions before it's ever uploaded.
+const readImageDimensions = (file) => new Promise((resolve, reject) => {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight, url }); };
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image file')); };
+  img.src = url;
+});
 
 const CategoryFormModal = ({ open, category, onClose, onSaved }) => {
   const dispatch = useDispatch();
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [imagePreview, setImagePreview] = useState('');
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const fileInputRef = useRef(null);
   const isEdit = !!category?._id;
 
   useEffect(() => {
     if (!open) return;
     setError('');
+    setImageError('');
     setForm(category
-      ? { name: category.name || '', type: category.type || 'product', icon: category.icon || '', color: category.color || '', isActive: category.isActive !== false }
+      ? { name: category.name || '', type: category.type || 'product', icon: category.icon || '', color: category.color || '', isActive: category.isActive !== false, image: { fileName: category.image?.fileName || '', fileUrl: category.image?.fileUrl || '' } }
       : EMPTY_FORM);
+    setImagePreview(category?.image?.fileUrl || '');
   }, [open, category]);
 
   if (!open) return null;
+
+  const handleImageFile = async (file) => {
+    if (!file) return;
+    setImageError('');
+    let dims;
+    try {
+      dims = await readImageDimensions(file);
+    } catch (e) {
+      setImageError(e.message || 'Could not read that image file');
+      return;
+    }
+    if (dims.width !== REQUIRED_IMAGE_SIZE || dims.height !== REQUIRED_IMAGE_SIZE) {
+      URL.revokeObjectURL(dims.url);
+      setImageError(`This image is ${dims.width}×${dims.height}px — please upload an image that is exactly ${REQUIRED_IMAGE_SIZE}×${REQUIRED_IMAGE_SIZE}px (square), not resized/cropped from another size.`);
+      return;
+    }
+    setImagePreview(dims.url);
+    setImageUploading(true);
+    try {
+      const result = await dispatch(uploadMarketplaceCategoryImage(file)).unwrap();
+      setForm((f) => ({ ...f, image: { fileName: result.fileName, fileUrl: result.fileUrl } }));
+    } catch (msg) {
+      setImageError(typeof msg === 'string' ? msg : 'Upload failed');
+      setImagePreview(category?.image?.fileUrl || '');
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const removeImage = () => {
+    setForm((f) => ({ ...f, image: { fileName: '', fileUrl: '' } }));
+    setImagePreview('');
+    setImageError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -36,7 +93,7 @@ const CategoryFormModal = ({ open, category, onClose, onSaved }) => {
     setBusy(true);
     setError('');
     try {
-      const body = { name: form.name.trim(), icon: form.icon.trim(), color: form.color.trim(), isActive: form.isActive };
+      const body = { name: form.name.trim(), icon: form.icon.trim(), color: form.color.trim(), isActive: form.isActive, image: form.image };
       if (isEdit) {
         await dispatch(updateMarketplaceCategory({ id: category._id, ...body })).unwrap();
       } else {
@@ -92,6 +149,40 @@ const CategoryFormModal = ({ open, category, onClose, onSaved }) => {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <label className={label}>
+              Tile Image <span className="font-normal normal-case text-neutral-400">(optional — exactly {REQUIRED_IMAGE_SIZE}×{REQUIRED_IMAGE_SIZE}px, square, PNG or JPG only)</span>
+            </label>
+            <div className="flex items-center gap-3">
+              <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-[#F6F7FD]">
+                {imageUploading ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-neutral-400" />
+                ) : imagePreview ? (
+                  <img src={imagePreview} alt="" className="h-full w-full object-contain" />
+                ) : (
+                  <ImagePlus className="h-6 w-6 text-neutral-300" />
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(e) => handleImageFile(e.target.files?.[0])}
+                />
+                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={imageUploading} className="inline-flex h-9 items-center gap-1.5 self-start rounded-lg border border-[#E2E5F4] bg-[#F1F3FC] px-3 text-[12.5px] font-semibold text-neutral-800 hover:border-pink-200 hover:bg-white disabled:opacity-60">
+                  <ImagePlus className="h-3.5 w-3.5" /> {imagePreview ? 'Replace image' : 'Upload image'}
+                </button>
+                {imagePreview && (
+                  <button type="button" onClick={removeImage} className="self-start text-[11.5px] font-semibold text-neutral-400 hover:text-rose-600">Remove image</button>
+                )}
+              </div>
+            </div>
+            {imageError && <p className="mt-1.5 text-[12px] font-semibold text-rose-600">{imageError}</p>}
+            <p className="mt-1.5 text-[11.5px] text-neutral-400">Without an image, the tile falls back to a photo from one of this category's own listings.</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -224,6 +315,7 @@ const MarketplaceCategories = () => {
             <table className="w-full text-left text-[13px]">
               <thead className="border-b border-neutral-100 bg-neutral-50/60">
                 <tr>
+                  <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Tile</th>
                   <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Name</th>
                   <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Type</th>
                   <th className="px-4 py-3 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700">Status</th>
@@ -234,6 +326,11 @@ const MarketplaceCategories = () => {
               <tbody className="divide-y divide-neutral-100">
                 {filtered.map((c) => (
                   <tr key={c._id} className="transition hover:bg-neutral-50/60">
+                    <td className="px-4 py-3">
+                      <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-[#F6F7FD]">
+                        {c.image?.fileUrl ? <img src={c.image.fileUrl} alt="" className="h-full w-full object-contain" /> : <ImagePlus className="h-4 w-4 text-neutral-300" />}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 font-semibold text-neutral-900">{c.name}</td>
                     <td className="px-4 py-3">
                       <span className={clsx('rounded-md px-1.5 py-0.5 text-[10.5px] font-bold capitalize', c.type === 'product' ? 'bg-purple-100 text-[#8E35B5]' : 'bg-indigo-50 text-indigo-700')}>{c.type}</span>

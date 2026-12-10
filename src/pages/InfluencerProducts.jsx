@@ -11,6 +11,7 @@ import useInfluencerSuspension from '../hooks/useInfluencerSuspension.js';
 import { fetchAdminOrders, fetchAdminProducts, fetchInfluencers } from '../store/marketplaceSlice.js';
 import { formatNumber } from '../utils/helpers.jsx';
 import { downloadCsv, pageList, toAbsoluteMediaUrl } from '../utils/contentHelpers.js';
+import { displayColorName } from '../utils/colorNames.js';
 
 const PAGE_SIZE = 8;
 const LOW_STOCK = 5;
@@ -130,9 +131,14 @@ const InfluencerProducts = () => {
   const rows = useMemo(() => {
     const list = (products.items || []).filter((p) => idOf(p.user_id) === String(id)).map((p) => {
       const sold = sales.byProduct.get(String(p._id)) || { units: 0, revenue: 0 };
+      // Generic: a product's variants can be any of the 70 master types
+      // (Color, Material, Storage, Flavor, ...), not just Color/Size, so the
+      // catalog summary just lists primary values under whatever type this
+      // product actually uses rather than hard-coding "sizes"/"colors".
       const variants = Array.isArray(p.variants) ? p.variants : [];
-      const sizes = [...new Set(variants.map((v) => String(v.size || '').trim()).filter(Boolean))];
-      const colors = [...new Set(variants.map((v) => String(v.color || '').trim()).filter(Boolean))];
+      const variantTypeName = variants[0]?.variant_type || (variants[0]?.color ? 'Color' : '');
+      const rawVariantValues = [...new Set(variants.map((v) => String(v.value || v.color || '').trim()).filter(Boolean))];
+      const variantValues = variantTypeName === 'Color' ? rawVariantValues.map(displayColorName) : rawVariantValues;
       const price = Number(p.selling_price) || 0;
       const mrp = Number(p.mrp) || 0;
       const stock = Number(p.stock_quantity) || 0;
@@ -149,8 +155,8 @@ const InfluencerProducts = () => {
         off: mrp > price && mrp > 0 ? Math.round(((mrp - price) / mrp) * 100) : Number(p.discount) || 0,
         stock,
         tracked: p.track_inventory !== false,
-        sizes,
-        colors,
+        variantTypeName,
+        variantValues,
         status,
         outOfStock: status === 'out_of_stock' || (p.track_inventory !== false && stock === 0 && status !== 'draft'),
         units: sold.units,
@@ -207,8 +213,8 @@ const InfluencerProducts = () => {
   const exportCatalog = () => {
     const source = selected.size ? rows.filter((r) => selected.has(r.id)) : filtered;
     downloadCsv(`${(storeName || 'store').replace(/[^\w-]+/g, '-').toLowerCase()}-catalog-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['Product ID', 'Name', 'SKU', 'Brand', 'Category', 'Selling price (INR)', 'MRP (INR)', 'Discount %', 'Stock', 'Sizes', 'Colours', 'Status', 'Units sold', 'Revenue (INR)'],
-      ...source.map((r) => [r.id, r.name, r.sku, r.brand, r.category, r.price, r.mrp, r.off, r.stock, r.sizes.join(' | '), r.colors.join(' | '), STATUS[r.status]?.label || r.status, r.units, Math.round(r.revenue)]),
+      ['Product ID', 'Name', 'SKU', 'Brand', 'Category', 'Selling price (INR)', 'MRP (INR)', 'Discount %', 'Stock', 'Variant Type', 'Variant Values', 'Status', 'Units sold', 'Revenue (INR)'],
+      ...source.map((r) => [r.id, r.name, r.sku, r.brand, r.category, r.price, r.mrp, r.off, r.stock, r.variantTypeName, r.variantValues.join(' | '), STATUS[r.status]?.label || r.status, r.units, Math.round(r.revenue)]),
     ]);
   };
 
@@ -355,7 +361,7 @@ const InfluencerProducts = () => {
                           <><p className="text-[13px] font-extrabold text-rose-600">0 in stock</p><p className="text-[10.5px] font-semibold text-rose-500">Inventory exhausted</p></>
                         ) : (
                           <><p className="text-[13px] font-bold text-neutral-900">{formatNumber(r.stock)} in stock</p>
-                            <p className="max-w-[160px] truncate text-[10.5px] text-neutral-500">{r.sizes.length ? `${r.sizes.length} size${r.sizes.length === 1 ? '' : 's'} (${r.sizes.join(', ')})` : r.colors.length ? `${r.colors.length} colour${r.colors.length === 1 ? '' : 's'}` : 'Free size'}</p></>
+                            <p className="max-w-[160px] truncate text-[10.5px] text-neutral-500">{r.variantValues.length ? `${r.variantValues.length} ${r.variantTypeName || 'variant'}${r.variantValues.length === 1 ? '' : 's'} (${r.variantValues.join(', ')})` : 'No variants'}</p></>
                         )}
                       </td>
                       <td className="px-4 py-3">

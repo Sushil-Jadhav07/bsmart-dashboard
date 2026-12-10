@@ -8,10 +8,10 @@ import { PRODUCT_STATUS, inr } from '../components/MarketplaceKit.jsx';
 import { fetchAdminOrders, fetchMarketplaceProduct } from '../store/marketplaceSlice.js';
 import { formatDateTime, formatNumber } from '../utils/helpers.jsx';
 import { toAbsoluteMediaUrl } from '../utils/contentHelpers.js';
+import { swatchHexFor, displayColorName } from '../utils/colorNames.js';
 
 const LOW_STOCK = 5;
 const idOf = (ref) => (ref && typeof ref === 'object' ? String(ref._id || '') : ref ? String(ref) : '');
-const isCssColor = (c) => !!c && typeof CSS !== 'undefined' && CSS.supports?.('color', c);
 
 const Card = ({ title, aside, children, className }) => (
   <section className={clsx('rounded-2xl border border-neutral-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]', className)}>
@@ -209,18 +209,30 @@ const MarketplaceProductDetail = () => {
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-y border-neutral-100 bg-[#F7F8FD]">
-                    {['Color', 'Size', 'Price', 'Stock'].map((h, i) => <th key={h} className={clsx('px-5 py-2.5 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700', i === 3 && 'text-right')}>{h}</th>)}
+                    {[variants[0]?.variant_type || 'Variant', variants[0]?.dependent_type || 'Dependent', 'Price', 'Stock'].map((h, i) => <th key={h} className={clsx('px-5 py-2.5 text-[10.5px] font-bold uppercase tracking-wide text-neutral-700', i === 3 && 'text-right')}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {variants.map((v, i) => {
                     const vs = Number(v.stock_quantity) || 0;
+                    const isColor = v.variant_type === 'Color' || (!v.variant_type && v.color);
+                    const isDependentColor = v.dependent_type === 'Color';
+                    const rawPrimaryValue = v.value || v.color || '—';
+                    const primaryValue = isColor ? displayColorName(rawPrimaryValue) : rawPrimaryValue;
+                    const dependentValues = Array.isArray(v.dependent_values) ? v.dependent_values : (v.size ? [v.size] : []);
                     return (
                       <tr key={i} className="transition-colors hover:bg-[#FDF2F6]">
                         <td className="px-5 py-3 text-[13px] font-medium text-neutral-800">
-                          <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: isCssColor(v.color) ? v.color : '#CBD0E6' }} />{v.color || '—'}</span>
+                          <span className="inline-flex items-center gap-2">{isColor && <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: swatchHexFor(rawPrimaryValue) }} />}{primaryValue}</span>
                         </td>
-                        <td className="px-5 py-3">{v.size ? <span className="inline-flex min-w-[32px] justify-center rounded-md bg-[#E9EBFA] px-2 py-0.5 text-[11.5px] font-bold text-neutral-800">{v.size}</span> : <span className="text-neutral-400">—</span>}</td>
+                        <td className="px-5 py-3">
+                          {dependentValues.length ? dependentValues.map((dv) => (
+                            <span key={dv} className="mr-1 inline-flex min-w-[32px] items-center gap-1.5 justify-center rounded-md bg-[#E9EBFA] px-2 py-0.5 text-[11.5px] font-bold text-neutral-800">
+                              {isDependentColor && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: swatchHexFor(dv) }} />}
+                              {isDependentColor ? displayColorName(dv) : dv}
+                            </span>
+                          )) : <span className="text-neutral-400">—</span>}
+                        </td>
                         <td className="px-5 py-3 text-[13px] text-neutral-700">{v.price ? inr(v.price) : inr(price)}</td>
                         <td className={clsx('px-5 py-3 text-right text-[13px] font-bold', vs === 0 ? 'text-rose-600' : vs <= LOW_STOCK ? 'text-[#E8194E]' : 'text-neutral-900')}>
                           {formatNumber(vs)}{vs === 0 ? ' (Out)' : vs <= LOW_STOCK ? ' (Low)' : ''}

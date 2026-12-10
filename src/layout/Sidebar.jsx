@@ -19,6 +19,8 @@ import {
   ReceiptText,
   Tags,
   Tag,
+  Image,
+  Images,
   HelpCircle,
   MessagesSquare,
   NotebookPen,
@@ -82,6 +84,8 @@ const navGroups = [
       { path: '/marketplace/orders', label: 'Orders', icon: ReceiptText },
       { path: '/marketplace/categories', label: 'Categories', icon: Tags },
       { path: '/marketplace/tags', label: 'Tags', icon: Tag },
+      { path: '/marketplace/banners', label: 'Promo Banners', icon: Image },
+      { path: '/marketplace/hero-slides', label: 'Hero Slides', icon: Images },
     ],
   },
   {

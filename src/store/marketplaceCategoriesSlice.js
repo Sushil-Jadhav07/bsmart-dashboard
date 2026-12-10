@@ -26,6 +26,26 @@ export const fetchMarketplaceCategories = createAsyncThunk(
   }
 )
 
+// Same upload-then-store-the-url pattern as marketplacePromoBannersSlice.js's
+// uploadBannerImage — dimensions (must be exactly 400x400) are validated
+// client-side in MarketplaceCategories.jsx before this ever fires.
+export const uploadMarketplaceCategoryImage = createAsyncThunk(
+  'marketplaceCategories/uploadImage',
+  async (file, { getState, rejectWithValue }) => {
+    const token = getState().auth.token
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await fetch(`${BASE}/upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return rejectWithValue(data?.message || 'Failed to upload image')
+      return { fileName: data.fileName, fileUrl: data.media?.url }
+    } catch (e) {
+      return rejectWithValue(e.message || 'Network error')
+    }
+  }
+)
+
 export const createMarketplaceCategory = createAsyncThunk(
   'marketplaceCategories/create',
   async (body, { getState, rejectWithValue }) => {
@@ -93,6 +113,8 @@ const marketplaceCategoriesSlice = createSlice({
     error: null,
     mutateStatus: 'idle',
     mutateError: null,
+    uploadStatus: 'idle',
+    uploadError: null,
   },
   reducers: {
     clearMutateStatus(state) {
@@ -129,6 +151,10 @@ const marketplaceCategoriesSlice = createSlice({
       .addCase(deleteMarketplaceCategory.fulfilled, (state, action) => {
         state.items = state.items.filter((c) => c._id !== action.payload.id)
       })
+
+      .addCase(uploadMarketplaceCategoryImage.pending, (state) => { state.uploadStatus = 'loading'; state.uploadError = null })
+      .addCase(uploadMarketplaceCategoryImage.fulfilled, (state) => { state.uploadStatus = 'succeeded' })
+      .addCase(uploadMarketplaceCategoryImage.rejected, (state, action) => { state.uploadStatus = 'failed'; state.uploadError = action.payload })
   },
 })
 

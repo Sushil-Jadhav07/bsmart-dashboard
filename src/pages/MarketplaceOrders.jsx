@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { variantLabel } from '../utils/variantLabel';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
@@ -87,7 +88,7 @@ const MarketplaceOrders = () => {
       buyerAvatar: orderBuyer.avatar ? toAbsoluteMediaUrl(orderBuyer.avatar) : '',
       firstItem: lineItems[0]?.name || '—',
       firstImage: lineItems[0]?.image ? toAbsoluteMediaUrl(lineItems[0].image) : '',
-      variant: [lineItems[0]?.variant?.size, lineItems[0]?.variant?.color].filter(Boolean).join(' · '),
+      variant: variantLabel(lineItems[0]?.variant),
       itemCount: lineItems.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0),
       extraLines: Math.max(0, lineItems.length - 1),
       sellerIds,

@@ -22,9 +22,11 @@ import contentReports from './contentReportsSlice.js'
 import marketplace from './marketplaceSlice.js'
 import marketplaceCategories from './marketplaceCategoriesSlice.js'
 import marketplaceTags from './marketplaceTagsSlice.js'
+import marketplaceBanners from './marketplacePromoBannersSlice.js'
+import marketplaceHeroSlides from './marketplaceHeroSlidesSlice.js'
 
 const store = configureStore({
-  reducer: { auth, posts, users, vendors, ads, products, analytics, notifications, wallet, sales, vendorPackages, tweets, inquiries, customerQueries, faq, policies, giftCards, giftCardOrders, bugReports, contentReports, marketplace, marketplaceCategories, marketplaceTags },
+  reducer: { auth, posts, users, vendors, ads, products, analytics, notifications, wallet, sales, vendorPackages, tweets, inquiries, customerQueries, faq, policies, giftCards, giftCardOrders, bugReports, contentReports, marketplace, marketplaceCategories, marketplaceTags, marketplaceBanners, marketplaceHeroSlides },
 })
 
 export default store
